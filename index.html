@@ -52,7 +52,14 @@
   }
 
   * { box-sizing: border-box; }
+  /* iPhone notch / status bar / home bar insets (0 on other devices) */
+  :root {
+    --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
+  }
   html, body { margin: 0; height: 100%; }
+  /* the page behind everything (shows in the status-bar and home-bar areas): set to the theme color from JS */
+  html { background: var(--page-bg, #0d1230); overscroll-behavior: none; }
   body {
     background: radial-gradient(ellipse at top, var(--bg2), var(--bg) 70%);
     color: var(--text); font-family: var(--font);
@@ -60,8 +67,8 @@
     transition: background .3s, color .3s;
     -webkit-tap-highlight-color: transparent; user-select: none; touch-action: manipulation;
     /* keep clear of the iPhone notch / home bar when opened from the home screen */
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    box-sizing: border-box;
+    padding: var(--sat) var(--sar) var(--sab) var(--sal);
+    box-sizing: border-box; overscroll-behavior: none;
   }
   button { font-family: inherit; cursor: pointer; }
 
@@ -100,10 +107,14 @@
   .next-diff { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 14px; font-size: 12px; color: var(--muted); }
 
   /* ---------- Board ---------- */
-  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 0; }
+  /* overflow:auto is a last resort so nothing can ever slide under the keyboard; fitBoard() sizes tiles so it isn't needed */
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; width: 100%; min-height: 0; overflow: auto; }
+  main > * { flex-shrink: 0; }
+  /* centre vertically with auto margins: unlike justify-content:center this never pushes content off the top */
+  main::before, main::after { content: ""; margin: auto 0; }
   #board {
     display: grid; gap: 8px; padding: 8px; --rows: 6;
-    --bsize: max(32px, min(13vw, 58px, calc((100vh - 430px) / var(--rows) - 8px)));
+    --bsize: max(32px, min(13vw, 58px, calc((100dvh - 430px - var(--sat) - var(--sab)) / var(--rows) - 8px)));
   }
   .row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; position: relative; }
   .row.shake { animation: shake .45s; }
@@ -164,17 +175,24 @@
   @keyframes fadeout { 0%,75% { opacity: 1; } 100% { opacity: 0; } }
 
   .overlay {
-    position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; z-index: 40; padding: 16px;
+    position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; z-index: 40;
+    /* keep pop-ups below the status bar and above the home bar */
+    padding: calc(var(--sat) + 12px) calc(var(--sar) + 16px) calc(var(--sab) + 12px) calc(var(--sal) + 16px);
   }
   .overlay.open { display: flex; }
   .modal {
     background: var(--panel); color: var(--text); border: 1px solid var(--bubble-border); border-radius: 22px;
-    width: 100%; max-width: 400px; padding: 22px; position: relative; max-height: 90vh; overflow: auto;
+    width: 100%; max-width: 400px; padding: 22px; position: relative; max-height: 100%; overflow: auto; overscroll-behavior: contain;
     animation: rise .25s ease;
   }
   @keyframes rise { from { transform: translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
   .modal h2 { margin: 0 0 12px; letter-spacing: 2px; font-size: 20px; text-align: center; }
-  .modal .close { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: var(--muted); font-size: 22px; }
+  /* close button stays pinned at the top-right while the pop-up scrolls, with a bigger tap area */
+  .modal .close {
+    position: sticky; top: -8px; float: right; margin: -12px -10px 0 0; z-index: 3;
+    width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--bubble-border);
+    background: var(--panel); color: var(--text); font-size: 24px; line-height: 1;
+  }
   .modal p { line-height: 1.45; font-size: 14px; }
   .answer-reveal { text-align: center; font-size: 15px; margin: 0 0 12px; color: var(--muted); }
   .answer-reveal b { display: block; font-size: 28px; letter-spacing: 8px; color: var(--accent); margin-top: 4px; }
@@ -228,6 +246,17 @@
   .hint-btn:hover { border-color: var(--accent); }
   .hint-btn i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
   .hint-used { color: var(--text); font-weight: 700; background: var(--panel); border: 1px solid var(--accent); border-radius: 999px; padding: 5px 14px; }
+
+  /* shorter phones (iPhone SE / mini): tighten the bars and keys so the grid gets more room */
+  @media (max-height: 760px) {
+    header { padding: 6px 14px 2px; }
+    .modebar { margin: 2px 0 4px; }
+    .diffbar { margin-bottom: 2px; }
+    #keyboard { gap: 6px; padding: 4px 6px 6px; }
+    .key { height: 46px; }
+    .hint-bar { min-height: 26px; }
+    .hint-btn, #newGameBtn { padding-top: 3px; padding-bottom: 3px; }
+  }
 </style>
 </head>
 <body data-theme="neon">
@@ -577,7 +606,33 @@ function buildBoard(rows) {
     for (let c = 0; c < WORD_LEN; c++) { const b = document.createElement('div'); b.className = 'bubble'; row.appendChild(b); }
     board.appendChild(row);
   }
+  fitBoard();
 }
+
+/* Size the tiles from the space actually left between the top bars and the keyboard,
+   so the grid, hint buttons and New Game never overlap anything on any screen. */
+function fitBoard() {
+  const main = document.querySelector('main'); if (!main || !board) return;
+  const GAP = 6, ROW_GAP = 8, PAD = 16;
+  let used = 0, items = 0;
+  for (const el of main.children) {
+    if (el === board || getComputedStyle(el).display === 'none') continue;
+    used += el.offsetHeight; items++;
+  }
+  const rows = maxGuesses || 6;
+  // gaps: between the visible items, the board and the two ::before/::after spacers
+  const availH = main.clientHeight - used - GAP * (items + 2) - 2;
+  const byH = (availH - PAD - ROW_GAP * (rows - 1)) / rows;
+  const byW = (main.clientWidth - PAD - ROW_GAP * 4 - 16) / 5;
+  const size = Math.floor(Math.max(24, Math.min(58, byH, byW)));
+  board.style.setProperty('--bsize', size + 'px');
+}
+if (window.ResizeObserver) {
+  const ro = new ResizeObserver(() => fitBoard());
+  ['hintBar', 'newGameBtn'].forEach(id => { const el = document.getElementById(id); if (el) ro.observe(el); });
+  ro.observe(document.querySelector('main'));
+}
+window.addEventListener('resize', fitBoard);
 ['qwertyuiop', 'asdfghjkl', '+zxcvbnm-'].forEach(line => {
   const row = document.createElement('div'); row.className = 'krow';
   for (const ch of line) {
@@ -641,6 +696,7 @@ function renderAll() {
   $('status').textContent = mode === 'daily' ? dailyDate(true).toUpperCase() : '';
   $('status').style.display = mode === 'daily' ? '' : 'none';
   $('newGameBtn').style.display = mode === 'practice' ? '' : 'none';
+  fitBoard();
 }
 function renderCurrent() {
   if (over || guesses.length >= maxGuesses) return;
@@ -734,6 +790,7 @@ $('confirmYes').onclick = () => {
 };
 function renderHints() {
   const bar = $('hintBar'); bar.innerHTML = '';
+  requestAnimationFrame(fitBoard);   // hint bar / New Game / mode bars may have changed size
   if (over) return;
   if (hint) { bar.innerHTML = `<span class="hint-used">💡 ${hint.text}</span>`; return; }
   const label = document.createElement('span'); label.textContent = '💡 Hint:'; bar.appendChild(label);
@@ -962,6 +1019,7 @@ function paintCustom() {
   if (document.body.dataset.theme === 'custom') Object.entries(customVars(custom)).forEach(([k, v]) => s.setProperty(k, v));
   else CUSTOM_VARS.forEach(k => s.removeProperty(k));
   $('customSwatches').innerHTML = ['bg', 'hit', 'near', 'miss'].map(k => `<i style="background:${custom[k]}"></i>`).join('');
+  syncPageColor();
 }
 function buildPickers() {
   $('pickerGrid').innerHTML = '';
@@ -976,8 +1034,12 @@ $('customReset').onclick = () => { custom = { ...CUSTOM_DEFAULT }; store.set('cu
 
 function applyTheme(t) {
   document.body.dataset.theme = t; store.set('theme', t); paintCustom(); markTheme();
-  // match the phone's status bar / app switcher color to the theme background
-  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#0d1230';
+}
+// match the area behind the status bar / home bar, and the app-switcher color, to the theme background
+function syncPageColor() {
+  const bg = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#0d1230';
+  document.documentElement.style.setProperty('--page-bg', bg);
+  document.querySelector('meta[name="theme-color"]').content = bg;
 }
 function markTheme() {
   const t = document.body.dataset.theme;
