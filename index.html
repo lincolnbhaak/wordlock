@@ -67,7 +67,8 @@
     transition: background .3s, color .3s;
     -webkit-tap-highlight-color: transparent; user-select: none; touch-action: manipulation;
     /* keep clear of the iPhone notch / home bar when opened from the home screen */
-    padding: var(--sat) var(--sar) var(--sab) var(--sal);
+    /* bottom uses half the home-bar inset so the keyboard sits lower, closer to the screen edge */
+    padding: var(--sat) var(--sar) calc(var(--sab) * .5) var(--sal);
     box-sizing: border-box; overscroll-behavior: none;
   }
   button { font-family: inherit; cursor: pointer; }
@@ -75,7 +76,7 @@
   /* ---------- Header ---------- */
   header {
     width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 14px 6px; gap: 8px;
+    padding: 20px 14px 6px; gap: 8px;
   }
   .brand { display: flex; flex-direction: column; line-height: 1; }
   .brand h1 { margin: 0; font-size: 26px; letter-spacing: 6px; font-weight: 800; }
@@ -149,7 +150,7 @@
   @keyframes shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-7px); } 40%,80% { transform: translateX(7px); } }
 
   /* ---------- Keyboard ---------- */
-  #keyboard { width: 100%; max-width: 520px; padding: 6px 6px 14px; display: flex; flex-direction: column; gap: 7px; }
+  #keyboard { width: 100%; max-width: 520px; padding: 6px 6px 7px; display: flex; flex-direction: column; gap: 7px; }
   .krow { display: flex; gap: 5px; justify-content: center; }
   .key {
     flex: 1; max-width: 46px; height: 54px; border: 0; border-radius: 12px;
@@ -249,7 +250,7 @@
 
   /* shorter phones (iPhone SE / mini): tighten the bars and keys so the grid gets more room */
   @media (max-height: 760px) {
-    header { padding: 6px 14px 2px; }
+    header { padding: 12px 14px 2px; }
     .modebar { margin: 2px 0 4px; }
     .diffbar { margin-bottom: 2px; }
     #keyboard { gap: 6px; padding: 4px 6px 6px; }
